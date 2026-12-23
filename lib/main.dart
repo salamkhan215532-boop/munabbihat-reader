@@ -252,8 +252,7 @@ class ReaderPage extends StatefulWidget {
 class _ReaderPageState extends State<ReaderPage> {
   late Future<int> savedPageFuture;
   final PdfViewerController controller = PdfViewerController();
-
-  int currentPage = 1;
+  final ValueNotifier<int> currentPageNotifier = ValueNotifier<int>(1);
 
   @override
   void initState() {
@@ -261,9 +260,17 @@ class _ReaderPageState extends State<ReaderPage> {
     savedPageFuture = loadPage();
   }
 
+  @override
+  void dispose() {
+    currentPageNotifier.dispose();
+    super.dispose();
+  }
+
   Future<int> loadPage() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getInt('munabbihat_last_page') ?? 1;
+    final page = prefs.getInt('munabbihat_last_page') ?? 1;
+    currentPageNotifier.value = page;
+    return page;
   }
 
   Future<void> savePage(int page) async {
@@ -287,7 +294,7 @@ class _ReaderPageState extends State<ReaderPage> {
             controller: textController,
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(
-              hintText: 'لکه: 20',
+              hintText: 'د بېلګې په توګه: 20',
             ),
           ),
           actions: [
@@ -297,7 +304,7 @@ class _ReaderPageState extends State<ReaderPage> {
             ),
             ElevatedButton(
               onPressed: () {
-                final value = int.tryParse(textController.text);
+                final value = int.tryParse(textController.text.trim());
                 if (value != null && value > 0) {
                   Navigator.pop(context, value);
                 }
@@ -356,44 +363,51 @@ class _ReaderPageState extends State<ReaderPage> {
                   horizontal: 16,
                   vertical: 10,
                 ),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: panel,
                   border: Border(
-                    bottom: BorderSide(color: darkGold),
+                    bottom: BorderSide(color: gold.withOpacity(0.3)),
                   ),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      'مطالعه روان دی',
-                      style: TextStyle(color: lightGold),
+                      'مطالعه روان ده',
+                      style: TextStyle(color: muted),
                     ),
-                    Text(
-                      'مخ: $currentPage',
-                      style: const TextStyle(
-                        color: gold,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    ValueListenableBuilder<int>(
+                      valueListenable: currentPageNotifier,
+                      builder: (context, page, _) {
+                        return Text(
+                          'مخ: $page',
+                          style: const TextStyle(
+                            color: gold,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),
               ),
-
               Expanded(
                 child: PdfViewer.asset(
-                  'munabbihat.pdf',
+                  'assets/munabbihat.pdf',
                   controller: controller,
                   initialPageNumber: initialPage,
                   params: PdfViewerParams(
                     backgroundColor: background,
+                    // 1. میموری کیشے بڑھانا تاکہ صفحات فوراً کھلیں
+                    maxImageBytesCachedOnMemory: 150 * 1024 * 1024,
+                    // 2. رینڈرنگ کو ہلکا اور تیز رکھنا
+                    getPageRenderingScale: (context, page, controller, estimatedScale) {
+                      return estimatedScale * 0.85;
+                    },
+                    // 3. بغیر پوری اسکرین ریفریش کیے صرف صفحہ نمبر بدلنا
                     onPageChanged: (page) {
-                      if (page != null && page > 0) {
-                        if (mounted) {
-                          setState(() {
-                            currentPage = page;
-                          });
-                        }
+                      if (page != null && page != currentPageNotifier.value) {
+                        currentPageNotifier.value = page;
                         savePage(page);
                       }
                     },
