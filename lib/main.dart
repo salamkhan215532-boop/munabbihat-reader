@@ -393,7 +393,7 @@ class _ReaderPageState extends State<ReaderPage> {
               ),
               Expanded(
                 child: PdfViewer.asset(
-                  'assets/munabbihat.pdf',
+  'munabbihat.pdf',
                   controller: controller,
                   initialPageNumber: initialPage,
                   params: PdfViewerParams(
